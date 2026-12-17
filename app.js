@@ -49,7 +49,7 @@ function render(){
  $('#heading').textContent=views[view]||data.platforms.find(p=>p.id===view)?.name
  $('#sync').innerHTML='汇总于 '+fmt(data.updated)+' · <em>每 2 小时更新</em>'
  const issues=new Set(pool.filter(j=>j.issue).map(j=>j.p)).size
- notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues?issues+' 个平台存在未核实项，已保留上次记录。':'')
+ notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues?[...new Set(pool.filter(j=>j.issue).map(j=>pFor(j).name))].join('、')+' 有未核实项，已保留上次记录。':'')
  $('#metrics').hidden=history
  $('#metrics').innerHTML=['work','todo','wait','hold'].map(s=>'<button data-tab="'+s+'" class="'+(s===tab?'active':'')+'">'+labels[s]+'<strong>'+count(pool,s)+'</strong><i class="'+s+'">'+icon(s==='wait'?'clock':s)+'</i></button>').join('')
  $('#q').parentElement.hidden=history
