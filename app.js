@@ -74,11 +74,16 @@ async function load(pass){
  if(loading)return
  loading=true;$('#submit').disabled=$('#refresh').disabled=true;$('#error').textContent=''
  try{
- const k=key||await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass.trim())),{name:'AES-GCM'},false,['decrypt'])
  const r=await fetch('board.bin?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
  if(!r.ok)throw Error('network')
  const bytes=new Uint8Array(await r.arrayBuffer())
- const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},k,bytes.slice(12))
+ if(bytes.length<48||new TextDecoder().decode(bytes.slice(0,4))!=='WBD2')throw Error('format')
+ let k=key
+ if(!k){
+ const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass.trim()),'PBKDF2',false,['deriveKey'])
+ k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:bytes.slice(4,20),iterations:1200000},material,{name:'AES-GCM',length:256},false,['decrypt'])
+ }
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(20,32)},k,bytes.slice(32))
  const fresh=JSON.parse(new TextDecoder().decode(raw))
  if(data&&Date.parse(data.updated)>Date.parse(fresh.updated))throw Error('回退')
  data=fresh;render();key=k;$('#pass').value='';$('#gate').hidden=true;$('#app').hidden=false
