@@ -1,0 +1,109 @@
+'use strict'
+const $=s=>document.querySelector(s)
+const paths={
+ home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l3 2',
+ history:'M3 5v5h5M3.5 10A9 9 0 1 1 5 18M12 7v5l4 2',
+ work:'M3 7h18v13H3zM8 7V4h8v3M3 12q9 4 18 0M12 13v3',
+ todo:'M9 4H5v17h14V4h-4M9 3h6v3H9zM9 13l2 2 4-5',
+ hold:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M9.5 9v6m5-6v6',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 14v3',
+ show:'M2 12q10-16 20 0-10 16-20 0M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+ search:'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0M15 15l6 6',
+ refresh:'M20 5v5h-5M4 19v-5h5M4 9a8.5 8.5 0 0 1 16 1M20 15a8.5 8.5 0 0 1-16-1',
+ arrow:'M9 6l6 6-6 6', close:'M6 6l12 12M18 6L6 18',link:'M14 4h6v6M20 4L10 14M10 5H4v15h15v-6'
+}
+const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
+const labels={all:'全部',work:'进行中',todo:'待我处理',wait:'等反馈',hold:'暂缓',done:'已结束'}
+const views={home:'项目总览',history:'进展记录'}
+const fmt=t=>new Date(Date.parse(t)+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/')
+const stale=t=>Date.now()-Date.parse(t)>10800000
+let data,key,view='home',tab='all',loading=false
+const pFor=j=>data.platforms.find(p=>p.id===j.p)
+const mark=p=>'<span class="mark" style="color:'+(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#065')+'">'+esc(p.abbr)+'</span>'
+const badge=j=>'<span class="tag '+j.state+'">'+esc(j.stage)+'</span>'
+function showView(v){view=v;tab='all';$('#q').value='';render();window.scrollTo(0,0)}
+function openJob(id){
+ const j=data.jobs.find(a=>a.id===id)
+ if(!j)return
+ const p=pFor(j),d=$('#details')
+ d.innerHTML='<div class="detailtop"><div class="flex">'+mark(p)+esc(p.name)+'</div><button aria-label="关闭">'+icon('close')+'</button></div>'+
+ '<h2>'+esc(j.title)+'</h2>'+badge(j)+'<div class="box"><b>下一步</b><p>'+esc(j.action)+'</p>'+(j.tail!==j.action?'<p class="muted">'+esc(j.tail)+'</p>':'')+'</div>'+
+ '<p class="muted">'+esc(j.source)+'<br>上次核实 '+fmt(j.time)+'（北京时间）'+(j.issue?'<br>'+esc(j.issue):stale(j.time)?' · 历史记录':'')+'</p>'+
+ (/^https:\/\//.test(j.url)?'<a class="primary" rel="noopener noreferrer" target="_blank" href="'+esc(j.url)+'">打开来源页面 '+icon('link')+'</a>':'')+
+ (j.items?.length?'<h3>逐题进展 · '+j.items.length+'</h3>'+j.items.map(([k,v])=>'<div class="item">'+esc(k)+'<small>'+esc(v)+'</small></div>').join(''):'')+
+ (data.history.some(h=>h.id===id)?'<h3>近期变动</h3>'+data.history.filter(h=>h.id===id).slice(0,10).map(h=>'<div class="item">'+esc(h.body)+'<small>'+fmt(h.time)+'</small></div>').join(''):'')
+ d.querySelector('button').onclick=()=>d.close()
+ d.showModal();d.scrollTop=0
+}
+function render(){
+ const history=view==='history',full=view==='home'||history
+ const pool=data.jobs.filter(j=>full||j.p===view)
+ const count=(a,s)=>a.filter(j=>s==='all'||j.state===s).length
+ const nav=(id,title,lead,n='')=>'<button data-view="'+esc(id)+'" class="'+(view===id?'on':'')+'">'+lead+esc(title)+'<small>'+n+'</small></button>'
+ $('#nav').innerHTML=Object.entries(views).map(([v,t])=>nav(v,t,icon(v))).join('')
+ $('#side').innerHTML=data.platforms.map(p=>nav(p.id,p.name,mark(p),data.jobs.filter(j=>j.p===p.id).length)).join('')
+ $('#page').innerHTML=Object.entries(views).concat(data.platforms.map(p=>[p.id,p.name])).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')
+ $('#page').value=view
+ $('#heading').textContent=views[view]||data.platforms.find(p=>p.id===view)?.name
+ $('#sync').innerHTML='汇总于 '+fmt(data.updated)+' · <em>每 2 小时更新</em>'
+ const issues=new Set(pool.filter(j=>j.issue).map(j=>j.p)).size
+ notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues?issues+' 个平台存在未核实项，已保留上次记录。':'')
+ $('#metrics').hidden=history
+ $('#metrics').innerHTML=['work','todo','wait','hold'].map(s=>'<button data-tab="'+s+'" class="'+(s===tab?'active':'')+'">'+labels[s]+'<strong>'+count(pool,s)+'</strong><i class="'+s+'">'+icon(s==='wait'?'clock':s)+'</i></button>').join('')
+ $('#q').parentElement.hidden=history
+ $('#tabs').hidden=history
+ $('#title').innerHTML=history?'进展记录':'项目列表<small>'+pool.length+' 项</small>'
+ if(history){
+ $('#list').innerHTML=data.history.map(h=>'<button class="event" '+(data.jobs.some(j=>j.id===h.id)?'data-job="'+esc(h.id)+'"':'disabled')+'><time>'+fmt(h.time)+'</time><span><b>'+esc(h.title)+'</b><small>'+esc(h.body)+'</small></span>'+(h.id?icon('arrow'):'')+'</button>').join('')
+ return
+ }
+ const q=$('#q').value.trim().toLowerCase()
+ const hits=pool.filter(j=>[pFor(j).name,j.title,j.stage,j.action,j.tail,j.items?.flat().join(' ')].join(' ').toLowerCase().includes(q))
+ $('#tabs').innerHTML=Object.entries(labels).map(([s,t])=>'<button data-tab="'+s+'" class="'+(s===tab?'on':'')+'">'+t+' '+count(hits,s)+'</button>').join('')
+ const order={todo:0,work:1,wait:2,hold:3,done:4}
+ const rows=hits.filter(j=>tab==='all'||j.state===tab).sort((a,b)=>order[a.state]-order[b.state]||Date.parse(b.time)-Date.parse(a.time))
+ $('#list').innerHTML=rows.length?'<div class="row head"><span>项目名称</span><span>所属平台</span><span>当前进度</span><span>下一步</span><span>核实时间</span></div>'+rows.map(j=>{
+ const p=pFor(j),old=stale(j.time)||j.issue
+ return '<button class="row" data-job="'+esc(j.id)+'"><span class="flex">'+mark(p)+esc(j.title)+'</span><span class="plat">'+esc(p.name)+'</span>'+badge(j)+'<span class="action">'+esc(j.action)+'</span><time class="'+(old?'stale':'')+'">'+fmt(j.time)+(old?'<small>'+(j.issue?'未核实':'历史记录')+'</small>':'')+'</time>'+icon('arrow')+'</button>'
+ }).join(''):'<div class="empty">当前筛选下没有记录</div>'
+}
+function notice(s){$('#notice').textContent=s;$('#notice').hidden=!s}
+async function load(pass){
+ if(loading)return
+ loading=true;$('#submit').disabled=$('#refresh').disabled=true;$('#error').textContent=''
+ try{
+ const k=key||await crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',new TextEncoder().encode(pass.trim())),{name:'AES-GCM'},false,['decrypt'])
+ const r=await fetch('board.bin?t='+Date.now(),{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error('network')
+ const bytes=new Uint8Array(await r.arrayBuffer())
+ const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},k,bytes.slice(12))
+ const fresh=JSON.parse(new TextDecoder().decode(raw))
+ if(data&&Date.parse(data.updated)>Date.parse(fresh.updated))throw Error('回退')
+ data=fresh;render();key=k;$('#pass').value='';$('#gate').hidden=true;$('#app').hidden=false
+ }catch(e){
+ if(key)notice('刷新失败，保留上次读取的进度。')
+ else $('#error').textContent=e.name==='OperationError'?'未能解锁，请核对访问码。':'暂时无法加载，请检查网络后重试。'
+ }finally{loading=false;$('#submit').disabled=$('#refresh').disabled=false}
+}
+$('#show').innerHTML=icon('show')
+$('#show').onclick=()=>{$('#pass').type=$('#pass').type==='text'?'password':'text'}
+$('#login').onsubmit=e=>{e.preventDefault();load($('#pass').value)}
+$('#refresh').innerHTML=icon('refresh')+'<span>刷新</span>'
+$('#refresh').onclick=()=>load()
+$('#lock').innerHTML=icon('lock')
+$('#lock').onclick=()=>location.reload()
+$('.search span').innerHTML=icon('search')
+$('#q').oninput=()=>render()
+$('#page').onchange=e=>showView(e.target.value)
+$('#app').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return
+ const x=b.dataset
+ if(x.view)showView(x.view)
+ if(x.tab){tab=tab===x.tab?'all':x.tab;render()}
+ if(x.job)openJob(x.job)
+}
+$('#details').onclick=e=>{if(e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}
+setInterval(()=>{if(key&&!document.hidden&&!$('#details').open)load()},300000)
+document.addEventListener('visibilitychange',()=>{if(key&&!document.hidden&&!$('#details').open)load()})

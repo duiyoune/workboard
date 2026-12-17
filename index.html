@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>接单进度 · 工作台</title><link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+</head><body>
+<div id="gate"><form id="login">
+<div class="brand"><i></i>工作台</div>
+<h1>接单进度</h1><p>输入访问码，在本机解锁项目记录。</p>
+<label for="pass">访问码</label><div class="input"><input type="password" id="pass" placeholder="输入你的访问码" autocomplete="off" required autocapitalize="off" spellcheck="false"><button type="button" id="show" aria-label="显示访问码"></button></div>
+<button class="primary" id="submit">解锁看板</button><div role="alert" id="error"></div>
+</form></div>
+<div id="app" hidden>
+<aside><div class="brand"><i></i>工作台</div>
+<nav id="nav"></nav><div class="caption">接单平台</div><div id="side"></div>
+<div class="local"><b>每 2 小时汇总</b><small>北京时间 · 设备端同步</small></div></aside>
+<main><header><div><h1 id="heading"></h1><div id="sync"></div></div>
+<div class="tools"><button id="refresh" title="重新读取已发布的记录"></button><button id="lock" aria-label="锁定看板" title="锁定看板"></button></div></header>
+<div id="notice" role="status" hidden></div>
+<div id="metrics"></div>
+<div class="mobile"><select id="page" aria-label="选择视图"></select></div>
+<section id="section">
+<div class="bar"><h2 id="title"></h2><div class="search"><span></span><input id="q" type="search" autocomplete="off" placeholder="搜索平台、项目或题目" aria-label="搜索"></div></div>
+<div id="tabs"></div>
+<div id="list"></div></section>
+<footer>时间为各项最近一次成功核实时间，超过 3 小时显示为历史记录。</footer>
+</main></div>
+<dialog id="details" aria-label="项目详情"></dialog>
+</body></html>
