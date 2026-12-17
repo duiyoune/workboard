@@ -70,6 +70,14 @@ function render(){
  }).join(''):'<div class="empty">当前筛选下没有记录</div>'
 }
 function notice(s){$('#notice').textContent=s;$('#notice').hidden=!s}
+function recovery(el,message){
+ el.hidden=false
+ el.textContent=message+' '
+ const link=document.createElement('a')
+ link.textContent='重新加载最新版'
+ link.href=location.pathname+'?v='+Date.now()
+ el.append(link)
+}
 async function load(pass){
  if(loading)return
  loading=true;$('#submit').disabled=$('#refresh').disabled=true;$('#error').textContent=''
@@ -88,8 +96,10 @@ async function load(pass){
  if(data&&Date.parse(data.updated)>Date.parse(fresh.updated))throw Error('回退')
  data=fresh;render();key=k;$('#pass').value='';$('#gate').hidden=true;$('#app').hidden=false
  }catch(e){
- if(key)notice('刷新失败，保留上次读取的进度。')
- else $('#error').textContent=e.name==='OperationError'?'未能解锁，请核对访问码。':'暂时无法加载，请检查网络后重试。'
+ const el=key?$('#notice'):$('#error')
+ if(e.message==='format')recovery(el,'页面与数据版本不一致。')
+ else if(e.name==='OperationError')recovery(el,key?'访问码可能已更新，请重新解锁。':'解锁失败，请核对访问码或刷新页面。')
+ else recovery(el,key?'刷新失败，保留上次读取的进度。':'暂时无法加载，请检查网络。')
  }finally{loading=false;$('#submit').disabled=$('#refresh').disabled=false}
 }
 $('#show').innerHTML=icon('show')
