@@ -15,15 +15,18 @@ const paths={
 }
 const icon=n=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>'
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
-const labels={all:'全部',work:'进行中',todo:'待我处理',wait:'等反馈',hold:'暂缓',done:'已结束'}
+const defaultTab='active'
+const labels={active:'未结束',work:'进行中',todo:'待我处理',wait:'等反馈',hold:'暂缓',done:'已结束'}
+const matchesTab=(j,s)=>s==='active'?j.state!=='done':j.state===s
+const count=(jobs,s)=>jobs.filter(j=>matchesTab(j,s)).length
 const views={home:'项目总览',history:'进展记录'}
 const fmt=t=>new Date(Date.parse(t)+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/')
 const stale=t=>Date.now()-Date.parse(t)>10800000
-let data,key,view='home',tab='all',loading=false
+let data,key,view='home',tab=defaultTab,loading=false
 const pFor=j=>data.platforms.find(p=>p.id===j.p)
 const mark=p=>'<span class="mark" style="color:'+(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#065')+'">'+esc(p.abbr)+'</span>'
 const badge=j=>'<span class="tag '+j.state+'">'+esc(j.stage)+'</span>'
-function showView(v){view=v;tab='all';$('#q').value='';render();window.scrollTo(0,0)}
+function showView(v){view=v;tab=defaultTab;$('#q').value='';render();window.scrollTo(0,0)}
 function openJob(id){
  const j=data.jobs.find(a=>a.id===id)
  if(!j)return
@@ -40,34 +43,35 @@ function openJob(id){
 function render(){
  const history=view==='history',full=view==='home'||history
  const pool=data.jobs.filter(j=>full||j.p===view)
- const count=(a,s)=>a.filter(j=>s==='all'||j.state===s).length
  const nav=(id,title,lead,n='')=>'<button data-view="'+esc(id)+'" class="'+(view===id?'on':'')+'">'+lead+esc(title)+'<small>'+n+'</small></button>'
  $('#nav').innerHTML=Object.entries(views).map(([v,t])=>nav(v,t,icon(v))).join('')
- $('#side').innerHTML=data.platforms.map(p=>nav(p.id,p.name,mark(p),data.jobs.filter(j=>j.p===p.id).length)).join('')
+ $('#side').innerHTML=data.platforms.map(p=>nav(p.id,p.name,mark(p),count(data.jobs.filter(j=>j.p===p.id),defaultTab))).join('')
  $('#page').innerHTML=Object.entries(views).concat(data.platforms.map(p=>[p.id,p.name])).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')
  $('#page').value=view
  $('#heading').textContent=views[view]||data.platforms.find(p=>p.id===view)?.name
  $('#sync').innerHTML='汇总于 '+fmt(data.updated)+' · <em>每 2 小时更新</em>'
- const issues=new Set(pool.filter(j=>j.issue).map(j=>j.p)).size
- notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues?[...new Set(pool.filter(j=>j.issue).map(j=>pFor(j).name))].join('、')+' 有未核实项，已保留上次记录。':'')
+ const issues=new Set(pool.filter(j=>j.issue&&(history||matchesTab(j,tab))).map(j=>pFor(j).name))
+ notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues.size?[...issues].join('、')+' 有未核实项，已保留上次记录。':'')
  $('#metrics').hidden=history
  $('#metrics').innerHTML=['work','todo','wait','hold'].map(s=>'<button data-tab="'+s+'" class="'+(s===tab?'active':'')+'">'+labels[s]+'<strong>'+count(pool,s)+'</strong><i class="'+s+'">'+icon(s==='wait'?'clock':s)+'</i></button>').join('')
  $('#q').parentElement.hidden=history
  $('#tabs').hidden=history
- $('#title').innerHTML=history?'进展记录':'项目列表<small>'+pool.length+' 项</small>'
  if(history){
+ $('#title').textContent='进展记录'
  $('#list').innerHTML=data.history.map(h=>'<button class="event" '+(data.jobs.some(j=>j.id===h.id)?'data-job="'+esc(h.id)+'"':'disabled')+'><time>'+fmt(h.time)+'</time><span><b>'+esc(h.title)+'</b><small>'+esc(h.body)+'</small></span>'+(h.id?icon('arrow'):'')+'</button>').join('')
  return
  }
  const q=$('#q').value.trim().toLowerCase()
  const hits=pool.filter(j=>[pFor(j).name,j.title,j.stage,j.action,j.tail,j.items?.flat().join(' ')].join(' ').toLowerCase().includes(q))
- $('#tabs').innerHTML=Object.entries(labels).map(([s,t])=>'<button data-tab="'+s+'" class="'+(s===tab?'on':'')+'">'+t+' '+count(hits,s)+'</button>').join('')
+ $('#tabs').innerHTML=Object.entries(labels).map(([s,t])=>'<button data-tab="'+s+'" aria-pressed="'+(s===tab)+'" class="'+(s===tab?'on':'')+'">'+t+' '+count(hits,s)+'</button>').join('')
  const order={todo:0,work:1,wait:2,hold:3,done:4}
- const rows=hits.filter(j=>tab==='all'||j.state===tab).sort((a,b)=>order[a.state]-order[b.state]||Date.parse(b.time)-Date.parse(a.time))
+ const rows=hits.filter(j=>matchesTab(j,tab)).sort((a,b)=>order[a.state]-order[b.state]||Date.parse(b.time)-Date.parse(a.time))
+ $('#title').innerHTML='项目列表<small>'+rows.length+' 项</small>'
+ const empty=tab===defaultTab&&count(hits,'done')?'匹配的项目都在「已结束」中，点击上方标签查看。':'当前筛选下没有记录'
  $('#list').innerHTML=rows.length?'<div class="row head"><span>项目名称</span><span>所属平台</span><span>当前进度</span><span>下一步</span><span>核实时间</span></div>'+rows.map(j=>{
  const p=pFor(j),old=stale(j.time)||j.issue
  return '<button class="row" data-job="'+esc(j.id)+'"><span class="flex">'+mark(p)+esc(j.title)+'</span><span class="plat">'+esc(p.name)+'</span>'+badge(j)+'<span class="action">'+esc(j.action)+'</span><time class="'+(old?'stale':'')+'">'+fmt(j.time)+(old?'<small>'+(j.issue?'未核实':'历史记录')+'</small>':'')+'</time>'+icon('arrow')+'</button>'
- }).join(''):'<div class="empty">当前筛选下没有记录</div>'
+ }).join(''):'<div class="empty">'+empty+'</div>'
 }
 function notice(s){$('#notice').textContent=s;$('#notice').hidden=!s}
 function recovery(el,message){
@@ -116,7 +120,7 @@ $('#app').onclick=e=>{
  const b=e.target.closest('button');if(!b)return
  const x=b.dataset
  if(x.view)showView(x.view)
- if(x.tab){tab=tab===x.tab?'all':x.tab;render()}
+ if(x.tab){tab=tab===x.tab?defaultTab:x.tab;render()}
  if(x.job)openJob(x.job)
 }
 $('#details').onclick=e=>{if(e.clientX<e.currentTarget.getBoundingClientRect().left)e.currentTarget.close()}
