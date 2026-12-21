@@ -65,3 +65,14 @@ dialog h3{font-size:14px;margin:26px 0 8px}dialog p{font-size:14px;line-height:1
 .row .flex{grid-area:title;font-size:15px}.plat{grid-area:platform}.row .tag{grid-area:status;justify-self:end}.action{grid-area:action}.row time{grid-area:time;text-align:right}.row time small{display:inline;margin-left:4px}.row>svg{display:none}
 .bar{padding:16px 15px 6px;flex-wrap:wrap}.search{flex:1;min-width:145px;gap:4px;padding-inline:8px}.search input{font-size:12px}#tabs{gap:17px;padding:0 14px}.bar h2{font-size:15px}.bar small{margin-left:4px}.event{padding:15px;gap:10px;flex-wrap:wrap}.event time{width:100%}.event span{max-width:90%}form{padding:25px}dialog{padding:20px}}
 @media(max-width:740px){#tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 6px;padding-block:5px 9px}#tabs button{height:32px;border:0;border-radius:7px;font-size:12px}#tabs button.on{background:var(--fill)}}
+#newLink{display:flex;width:100%;justify-content:flex-start;padding:15px 20px;gap:12px;background:#e9f6f2;color:#086657;border:1px solid #c6e7de;border-radius:12px;margin-bottom:18px}
+#newLink small{margin-left:auto;color:#40766b}.newView{margin-top:22px}
+.opps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:15px;padding:20px}
+.opps article{display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid var(--stroke);border-radius:12px;overflow-wrap:anywhere}
+.opps .flex{color:var(--sub);font-size:13px;gap:8px}.opps .tag{margin-left:auto;flex-shrink:0}
+.opps h3{font-size:17px;line-height:1.45}.opps p{color:#42536b}.opps .requirements{font-size:13px;background:#f5f7fa;border-radius:8px;padding:10px 12px}
+.opplink{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding-top:5px;gap:8px}.opplink small{font-size:12px}
+.opplink a{display:inline-flex;align-items:center;gap:5px;color:var(--accent);font-weight:600;text-decoration:none}.opplink a:hover{text-decoration:underline}.opplink svg{width:15px}
+.coverage{border-top:1px solid var(--stroke);padding:0 22px 6px;font-size:13px}.coverage summary{cursor:pointer;color:var(--sub);padding:14px 0}.coverage .problem{color:#954a10}
+@media(max-width:960px){.mobile{margin-top:16px}.newView{margin-top:12px}}
+@media(max-width:740px){#newLink{font-size:13px;gap:7px;padding:13px;flex-wrap:wrap}#newLink small{display:none}#newLink svg:last-child{margin-left:auto}.opps{padding:12px;gap:12px}.opps article{padding:15px}.coverage{padding-inline:15px}.newView #tabs{display:flex;gap:10px}.newView #tabs button{padding:0 7px}}

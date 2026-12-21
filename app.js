@@ -1,6 +1,7 @@
 'use strict'
 const $=s=>document.querySelector(s)
 const paths={
+ new:'M3 11l18-8-8 18-2-8-8-2zM11 13L21 3',
  home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  clock:'M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0M12 7v5l3 2',
  history:'M3 5v5h5M3.5 10A9 9 0 1 1 5 18M12 7v5l4 2',
@@ -19,14 +20,14 @@ const defaultTab='active'
 const labels={active:'未结束',work:'进行中',todo:'待我处理',wait:'等反馈',hold:'暂缓',done:'已结束'}
 const matchesTab=(j,s)=>s==='active'?j.state!=='done':j.state===s
 const count=(jobs,s)=>jobs.filter(j=>matchesTab(j,s)).length
-const views={home:'项目总览',history:'进展记录'}
+const views={home:'项目总览',new:'新题推荐',history:'进展记录'}
 const fmt=t=>new Date(Date.parse(t)+28800000).toISOString().slice(5,16).replace('T',' ').replace('-','/')
 const stale=t=>Date.now()-Date.parse(t)>10800000
-let data,key,view='home',tab=defaultTab,loading=false
+let data,key,view=location.hash==='#new'?'new':'home',tab=defaultTab,loading=false
 const pFor=j=>data.platforms.find(p=>p.id===j.p)
 const mark=p=>'<span class="mark" style="color:'+(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#065')+'">'+esc(p.abbr)+'</span>'
 const badge=j=>'<span class="tag '+j.state+'">'+esc(j.stage)+'</span>'
-function showView(v){view=v;tab=defaultTab;$('#q').value='';render();window.scrollTo(0,0)}
+function showView(v){window.history.replaceState(null,'',location.pathname+location.search+(v==='new'?'#new':''));view=v;tab=defaultTab;$('#q').value='';render();window.scrollTo(0,0)}
 function openJob(id){
  const j=data.jobs.find(a=>a.id===id)
  if(!j)return
@@ -40,11 +41,40 @@ function openJob(id){
  d.querySelector('button').onclick=()=>d.close()
  d.showModal();d.scrollTop=0
 }
+const kinds={active:'全部',ready:'可领题',apply:'可报名',verify:'待确认',old:'待复核'}
+const ageLimit=5*3600000
+const oldScan=t=>!t||Date.now()-Date.parse(t)>ageLimit
+const expired=r=>r.deadline&&Date.parse(r.deadline.length===10?r.deadline+'T23:59:59+08:00':r.deadline)<Date.now()
+function opportunities(){
+ return (data.discovery?.items||[]).filter(r=>!expired(r)).map(r=>{
+  const s=data.discovery.sources[r.p]
+  return oldScan(r.time)||(s?.issue&&(s.failed||Date.parse(s.time)>Date.parse(r.time)))?{...r,kind:'old'}:r
+ }).sort((a,b)=>Object.keys(kinds).indexOf(a.kind)-Object.keys(kinds).indexOf(b.kind)||(a.deadline||'z').localeCompare(b.deadline||'z'))
+}
+function renderNew(rows){
+ const d=data.discovery
+ const q=$('#q').value.trim().toLowerCase()
+ const results=rows.filter(r=>[pFor(r).name,r.title,r.why,r.action,r.id].join(' ').toLowerCase().includes(q))
+ const cards=results.filter(r=>tab==='active'||r.kind===tab)
+ const status=data.platforms.map(p=>[p,d?.sources[p.id]])
+ const missing=status.filter(([,s])=>s?.issue||oldScan(s?.time)).length
+ $('#sync').innerHTML=(d?'筛查于 '+fmt(d.checked):'等待首次筛查')+' · <em>每 4 小时更新</em>'
+ notice(!d?'尚未收到筛查记录。':oldScan(d.checked)?'筛查已超过 5 小时，历史机会请先复核。':missing?missing+' 个平台仅部分核实或待更新，详情见下方「核查范围」。':'')
+ $('#title').innerHTML='匹配机会<small>'+cards.length+' 项</small>'
+ $('#tabs').innerHTML=Object.entries(kinds).map(([s,name])=>'<button data-tab="'+s+'" aria-pressed="'+(s===tab)+'" class="'+(s===tab?'on':'')+'">'+name+' '+results.filter(r=>s==='active'||r.kind===s).length+'</button>').join('')
+ const styles={ready:'work',apply:'wait',verify:'todo',old:'done'}
+ $('#list').innerHTML=(cards.length?'<div class="opps">'+cards.map(r=>{
+  const p=pFor(r)
+  return '<article><div class="flex">'+mark(p)+esc(p.name)+'<span class="tag '+styles[r.kind]+'">'+kinds[r.kind]+'</span></div><h3>'+esc(r.title)+'</h3><p>'+esc(r.why)+'</p><p class="requirements">'+esc(r.action)+'</p><div class="opplink"><small>'+(r.deadline?'截止 '+(r.deadline.length===10?esc(r.deadline):fmt(r.deadline)):'未见明确截止')+'<br>核实于 '+fmt(r.time)+'</small><a href="'+esc(r.url)+'" target="_blank" rel="noopener noreferrer">查看来源 '+icon('link')+'</a></div></article>'
+ }).join('')+'</div>':'<div class="empty">'+(q||tab!=='active'?'当前筛选下没有记录':missing?'已核实范围内暂未发现匹配机会。':'本轮暂无匹配机会。')+'</div>')+
+ '<details class="coverage" '+(!cards.length?'open':'')+'><summary>核查范围 · '+(status.length-missing)+' / '+status.length+' 个平台完成核查</summary>'+status.map(([p,s])=>'<div class="item"><b>'+esc(p.name)+'</b> · '+(s?.time?fmt(s.time):'待核查')+'<small>'+esc(s?.note)+'</small>'+(s?.issue||oldScan(s?.time)?'<small class="problem">'+esc(s?.issue||'上次核实已超过 5 小时')+'</small>':'')+'</div>').join('')+'</details>'
+}
 function render(){
+ const rowsNew=opportunities(),discover=view==='new'
  const history=view==='history',full=view==='home'||history
  const pool=data.jobs.filter(j=>full||j.p===view)
  const nav=(id,title,lead,n='')=>'<button data-view="'+esc(id)+'" class="'+(view===id?'on':'')+'">'+lead+esc(title)+'<small>'+n+'</small></button>'
- $('#nav').innerHTML=Object.entries(views).map(([v,t])=>nav(v,t,icon(v))).join('')
+ $('#nav').innerHTML=Object.entries(views).map(([v,t])=>nav(v,t,icon(v),v==='new'?rowsNew.length:'')).join('')
  $('#side').innerHTML=data.platforms.map(p=>nav(p.id,p.name,mark(p),count(data.jobs.filter(j=>j.p===p.id),defaultTab))).join('')
  $('#page').innerHTML=Object.entries(views).concat(data.platforms.map(p=>[p.id,p.name])).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('')
  $('#page').value=view
@@ -52,10 +82,14 @@ function render(){
  $('#sync').innerHTML='汇总于 '+fmt(data.updated)+' · <em>每 2 小时更新</em>'
  const issues=new Set(pool.filter(j=>j.issue&&(history||matchesTab(j,tab))).map(j=>pFor(j).name))
  notice(stale(data.updated)?'汇总已超过 3 小时未更新，以下为上次记录。':issues.size?[...issues].join('、')+' 有未核实项，已保留上次记录。':'')
- $('#metrics').hidden=history
+ $('#metrics').hidden=history||discover
  $('#metrics').innerHTML=['work','todo','wait','hold'].map(s=>'<button data-tab="'+s+'" class="'+(s===tab?'active':'')+'">'+labels[s]+'<strong>'+count(pool,s)+'</strong><i class="'+s+'">'+icon(s==='wait'?'clock':s)+'</i></button>').join('')
  $('#q').parentElement.hidden=history
  $('#tabs').hidden=history
+ $('#newLink').hidden=view!=='home'
+ $('#newLink').innerHTML=icon('new')+'<b>新题推荐</b><span>'+['ready','apply','verify','old'].map(k=>[k,rowsNew.filter(r=>r.kind===k).length]).filter(([,n])=>n).map(([k,n])=>kinds[k]+' '+n).join(' · ')+(rowsNew.length?'':'查看核查范围')+'</span><small>每 4 小时</small>'+icon('arrow')
+ $('#section').classList.toggle('newView',discover)
+ if(discover)return renderNew(rowsNew)
  if(history){
  $('#title').textContent='进展记录'
  $('#list').innerHTML=data.history.map(h=>'<button class="event" '+(data.jobs.some(j=>j.id===h.id)?'data-job="'+esc(h.id)+'"':'disabled')+'><time>'+fmt(h.time)+'</time><span><b>'+esc(h.title)+'</b><small>'+esc(h.body)+'</small></span>'+(h.id?icon('arrow'):'')+'</button>').join('')
@@ -97,7 +131,7 @@ async function load(pass){
  }
  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(20,32)},k,bytes.slice(32))
  const fresh=JSON.parse(new TextDecoder().decode(raw))
- if(data&&Date.parse(data.updated)>Date.parse(fresh.updated))throw Error('回退')
+ if(data&&Date.parse(data.published||data.updated)>Date.parse(fresh.published||fresh.updated))throw Error('回退')
  data=fresh;render();key=k;$('#pass').value='';$('#gate').hidden=true;$('#app').hidden=false
  }catch(e){
  const el=key?$('#notice'):$('#error')

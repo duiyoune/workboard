@@ -5,7 +5,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
-<title>接单进度 · 工作台</title><link rel="stylesheet" href="style.css"><script src="app.js?v=4" defer></script>
+<title>接单进度 · 工作台</title><link rel="stylesheet" href="style.css?v=5"><script src="app.js?v=5" defer></script>
 </head><body>
 <div id="gate"><form id="login">
 <div class="brand"><i></i>工作台</div>
@@ -16,17 +16,18 @@
 <div id="app" hidden>
 <aside><div class="brand"><i></i>工作台</div>
 <nav id="nav"></nav><div class="caption">接单平台</div><div id="side"></div>
-<div class="local"><b>每 2 小时汇总</b><small>北京时间 · 设备端同步</small></div></aside>
+<div class="local"><b>进度每 2 小时 · 新题每 4 小时</b><small>北京时间 · 设备端同步</small></div></aside>
 <main><header><div><h1 id="heading"></h1><div id="sync"></div></div>
 <div class="tools"><button id="refresh" title="重新读取已发布的记录"></button><button id="lock" aria-label="锁定看板" title="锁定看板"></button></div></header>
 <div id="notice" role="status" hidden></div>
 <div id="metrics"></div>
 <div class="mobile"><select id="page" aria-label="选择视图"></select></div>
+<button hidden id="newLink" data-view="new"></button>
 <section id="section">
 <div class="bar"><h2 id="title"></h2><div class="search"><span></span><input id="q" type="search" autocomplete="off" placeholder="搜索平台、项目或题目" aria-label="搜索"></div></div>
 <div id="tabs"></div>
 <div id="list"></div></section>
-<footer>报名未通过和已结案的项目可在「已结束」中查看。时间为各项最近一次成功核实时间，超过 3 小时显示为历史记录。</footer>
+<footer>报名未通过和已结案的项目可在「已结束」中查看。北京时间显示。项目进度超过 3 小时标为历史记录，新题超过 5 小时标为待复核。</footer>
 </main></div>
 <dialog id="details" aria-label="项目详情"></dialog>
 </body></html>
